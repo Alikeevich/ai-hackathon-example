@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Репетитор</title>
+<style>
+  :root { --bg: #f6f6f3; --fg: #1c1c1a; --muted: #6b6b66; --line: #dcdcd5; --accent: #2346d8; --ok: #1f7a3a; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 1100px; margin: 0 auto; padding: 32px 16px; display: grid; grid-template-columns: 1fr 1fr; gap: 32px; }
+  h1 { font-size: 22px; margin: 0 0 20px; }
+  label { display: block; font-size: 14px; color: var(--muted); margin: 14px 0 4px; }
+  textarea, input, select { width: 100%; font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: #fff; color: var(--fg); }
+  textarea { min-height: 110px; resize: vertical; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  button { margin-top: 18px; font: inherit; padding: 10px 18px; border: 0; border-radius: 6px; background: var(--accent); color: #fff; cursor: pointer; }
+  button:disabled { opacity: .6; cursor: default; }
+  .examples { margin-top: 14px; font-size: 14px; color: var(--muted); }
+  .examples a { color: var(--accent); cursor: pointer; margin-right: 10px; }
+  #out h2 { font-size: 14px; color: var(--muted); font-weight: 600; margin: 20px 0 6px; }
+  #out h2:first-child { margin-top: 0; }
+  #out ol { margin: 0; padding-left: 20px; }
+  #diag { font-size: 18px; }
+  #meta { margin-top: 24px; font-size: 13px; color: var(--muted); }
+  .empty { color: var(--muted); }
+  @media (max-width: 760px) { main { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <section>
+    <h1>Репетитор: разбор ошибки без ответа</h1>
+    <div class="row">
+      <div>
+        <label for="subject">Предмет</label>
+        <select id="subject">
+          <option value="math">математика</option>
+          <option value="physics">физика</option>
+          <option value="chemistry">химия</option>
+          <option value="informatics">информатика</option>
+        </select>
+      </div>
+      <div>
+        <label for="language">Язык</label>
+        <select id="language"><option value="ru">русский</option><option value="kk">қазақша</option></select>
+      </div>
+    </div>
+    <label for="task">Задача</label>
+    <textarea id="task"></textarea>
+    <div class="row">
+      <div><label for="correct">Верный ответ</label><input id="correct"></div>
+      <div><label for="student">Ответ ученика</label><input id="student"></div>
+    </div>
+    <button id="go">Разобрать</button>
+    <div class="examples">Примеры: <a data-i="0">производная</a><a data-i="1">подсеть</a><a data-i="2">логарифм (kk)</a></div>
+  </section>
+  <section id="out"><p class="empty">Здесь появится разбор.</p></section>
+</main>
+<script>
+const EX = [
+  {subject: "math", language: "ru", task: "Найдите f′(2), если f(x) = (5x − 1)^2.", correct: "90", student: "18"},
+  {subject: "informatics", language: "ru", task: "Сколько узлов можно адресовать в сети 192.168.0.0/27?", correct: "30", student: "32"},
+  {subject: "math", language: "kk", task: "Теңсіздікті шешіңіз: log₀,₅(x + 4) > −5. Жауабын аралық түрінде жазыңыз.", correct: "(−4; 28)", student: "(28; +∞)"},
+];
+const $ = id => document.getElementById(id);
+function fill(e) { for (const k of ["subject", "language", "task", "correct", "student"]) $(k).value = e[k]; }
+document.querySelectorAll(".examples a").forEach(a => a.onclick = () => fill(EX[+a.dataset.i]));
+fill(EX[0]);
+function el(tag, text) { const n = document.createElement(tag); n.textContent = text; return n; }
+$("go").onclick = async () => {
+  const out = $("out"), btn = $("go");
+  btn.disabled = true; out.replaceChildren(el("p", "Думаю…"));
+  const t0 = performance.now();
+  try {
+    const r = await fetch("/tutor", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({
+      subject: $("subject").value, language: $("language").value, task: $("task").value,
+      correct_answer: $("correct").value, student_answer: $("student").value})});
+    const a = await r.json();
+    const ol = document.createElement("ol");
+    a.hint_steps.forEach(s => ol.appendChild(el("li", s)));
+    const d = el("p", a.diagnosis); d.id = "diag";
+    const meta = el("p", `Ответ за ${((performance.now() - t0) / 1000).toFixed(1)} с, локально на CPU`); meta.id = "meta";
+    out.replaceChildren(el("h2", "Диагноз"), d, el("h2", "Шаги"), ol, el("h2", "Проверь себя"), el("p", a.check_question), meta);
+  } catch (e) {
+    out.replaceChildren(el("p", "Ошибка: " + e));
+  } finally { btn.disabled = false; }
+};
+</script>
+</body>
+</html>

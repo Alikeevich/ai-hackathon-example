@@ -1,7 +1,9 @@
-from fastapi import FastAPI
-from pydantic import BaseModel
-
 import logging
+from pathlib import Path
+
+from fastapi import FastAPI
+from fastapi.responses import HTMLResponse
+from pydantic import BaseModel
 
 from app.tutor import Tutor, finalize
 
@@ -16,6 +18,14 @@ class TutorRequest(BaseModel):
     task: str
     correct_answer: str
     student_answer: str
+
+
+DEMO = (Path(__file__).parent / "demo.html").read_text(encoding="utf-8")
+
+
+@app.get("/", response_class=HTMLResponse)
+def demo():
+    return DEMO
 
 
 @app.get("/health")
