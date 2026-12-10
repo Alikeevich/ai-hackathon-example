@@ -6,3 +6,5 @@ models/*
 !models/.gitkeep
 *.gguf
 *.safetensors
+work/
+reports/*.tmp
