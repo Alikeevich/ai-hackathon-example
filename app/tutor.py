@@ -152,7 +152,7 @@ def finalize(ans: TutorAnswer | None, row: dict) -> TutorAnswer:
 
     diagnosis = ans.diagnosis if keep(ans.diagnosis) else (fb["right"] if right else fb["wrong"])
     if right and not re.search(r"верн|правильн|дұрыс", diagnosis.lower()):
-        diagnosis = ("Жауабың дұрыс. " if lang == "kk" else "Ответ верный. ") + diagnosis
+        diagnosis = fb["right"]
     hints, seen = [], set()
     for h in ans.hint_steps:
         key = h.lower()
