@@ -67,6 +67,7 @@ def batches(examples: list[dict], bs: int, pad_id: int, shuffle: bool, seed: int
     for i in range(0, len(idx), bs):
         chunk = [examples[j] for j in idx[i:i + bs]]
         n = max(len(e["input_ids"]) for e in chunk)
+        n = (n + 63) // 64 * 64
         ids = torch.full((len(chunk), n), pad_id, dtype=torch.long)
         lab = torch.full((len(chunk), n), -100, dtype=torch.long)
         att = torch.zeros((len(chunk), n), dtype=torch.long)
@@ -191,7 +192,7 @@ def main() -> None:
         opt, lambda s: min(1.0, (s + 1) / warm) * 0.5 * (1 + math.cos(math.pi * min(s, total) / total)))
     scaler = torch.amp.GradScaler("cuda", enabled=cuda and not bf16)
 
-    step, micro, t0, run_loss = 0, 0, time.time(), 0.0
+    step, micro, t0, run_loss, logged = 0, 0, time.time(), 0.0, 0
     epoch = 0
     while step < total:
         for ids, lab, att in batches(examples, args.bs, pad_id, True, args.seed + epoch):
@@ -210,10 +211,11 @@ def main() -> None:
             opt.zero_grad(set_to_none=True)
             sched.step()
             step += 1
-            if step % 10 == 0 or step == total:
-                print(f"step {step}/{total} loss {run_loss / 10 if step % 10 == 0 else run_loss:.4f} "
+            logged += 1
+            if step <= 5 or step % 10 == 0 or step == total:
+                print(f"step {step}/{total} loss {run_loss / logged:.4f} "
                       f"lr {sched.get_last_lr()[0]:.2e} {time.time() - t0:.0f}s", flush=True)
-                run_loss = 0.0
+                run_loss, logged = 0.0, 0
             if step >= total:
                 break
         epoch += 1
