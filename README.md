@@ -33,7 +33,7 @@
 
 ## Запуск
 
-Ноутбук: `kaggle/tutor-finetune.ipynb` (в Kaggle: KAGGLE_URL). GPU T4 x2, Internet On, Run All, обучение идёт около полутора часов.
+Ноутбук: `kaggle/tutor-finetune.ipynb` (в Kaggle: https://www.kaggle.com/code/alistarsik/notebooka70930e8d6). GPU T4 x2, Internet On, Run All, обучение идёт около полутора часов.
 
 `model.gguf` берём из релиза, кладём в `models/`, дальше как в шаблоне:
 
