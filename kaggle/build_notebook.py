@@ -14,11 +14,24 @@ GPU T4 x2, Internet On, Run All."""),
 !git log -1 --format='commit %H %s'"""),
     ("code", """!pip install -q -U "transformers>=4.57" "peft>=0.17" "accelerate" "huggingface_hub" "safetensors"
 import torch, transformers, peft
-print(torch.__version__, transformers.__version__, peft.__version__, torch.cuda.get_device_name(0))"""),
-    ("code", """!CUDA_VISIBLE_DEVICES=0 python -m train.train_lora --out /kaggle/working/merged --epochs 3 --bs 8 --accum 2 --grad-ckpt"""),
+print(torch.__version__, transformers.__version__, peft.__version__, torch.cuda.get_device_name(0))
+
+import os, subprocess
+
+def sh(cmd, **env):
+    p = subprocess.Popen(cmd, shell=True, env={**os.environ, **env}, text=True,
+                         stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    for line in p.stdout:
+        if "Reconstructing" in line or "Downloading bytes" in line:
+            continue
+        print(line, end="", flush=True)
+    if p.wait():
+        raise RuntimeError(f"failed: {cmd}")"""),
+    ("code", """sh("python -m train.train_lora --out /kaggle/working/merged --epochs 2 --bs 2 --accum 8 --grad-ckpt",
+   CUDA_VISIBLE_DEVICES="0", PYTORCH_CUDA_ALLOC_CONF="expandable_segments:True")"""),
     ("code", f"""!rm -rf llama.cpp && git clone --depth 1 --branch {LLAMA_TAG} https://github.com/ggml-org/llama.cpp
 !pip install -q ./llama.cpp/gguf-py sentencepiece
-!python llama.cpp/convert_hf_to_gguf.py /kaggle/working/merged --outtype q8_0 --outfile /kaggle/working/model.gguf
+sh("python llama.cpp/convert_hf_to_gguf.py /kaggle/working/merged --outtype q8_0 --outfile /kaggle/working/model.gguf")
 !ls -la /kaggle/working/model.gguf && sha256sum /kaggle/working/model.gguf
 !cp /kaggle/working/model.gguf models/model.gguf"""),
     ("code", f"""import subprocess, time, os, requests
@@ -32,6 +45,8 @@ for _ in range(120):
         if requests.get("http://127.0.0.1:8081/health", timeout=1).ok: break
     except Exception: pass
     time.sleep(1)
+else:
+    raise RuntimeError("llama-server did not start")
 print("llama-server ready")"""),
     ("code", """!pip install -q fastapi uvicorn
 !TUTOR_BACKEND=llamacpp MODEL_PATH=/kaggle/working/model.gguf python -m bench.run_bench --csv data/check.csv --examples 5
