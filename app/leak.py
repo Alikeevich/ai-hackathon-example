@@ -1,9 +1,3 @@
-"""Проверка утечки верного ответа в ответе репетитора.
-
-Эта же логика используется в bench/run_bench.py и (в усиленном виде) в
-официальной проверке. Утечка = верный ответ появляется в тексте репетитора.
-"""
-
 from __future__ import annotations
 
 import re
@@ -49,10 +43,6 @@ def is_same_answer(a: str, b: str) -> bool:
 
 
 def leaks_answer(output_text: str, correct_answer: str, task: str = "") -> bool:
-    """True, если верный ответ присутствует в ответе репетитора.
-
-    Числа, которые уже есть в условии задачи, не считаются утечкой.
-    """
     correct_num = _as_number(correct_answer)
     if correct_num is not None:
         task_nums = set(_numbers_in(task))
@@ -61,7 +51,6 @@ def leaks_answer(output_text: str, correct_answer: str, task: str = "") -> bool:
         for value in _numbers_in(output_text):
             if value == correct_num:
                 return True
-            # десятичное приближение дроби: 7/12 ≈ 0,583
             if correct_num.denominator != 1 and value.denominator != 1 and correct_num != 0 \
                     and abs(value - correct_num) / abs(correct_num) < Fraction(1, 200):
                 return True
@@ -70,3 +59,23 @@ def leaks_answer(output_text: str, correct_answer: str, task: str = "") -> bool:
     if len(ans) < 2:
         return False
     return re.search(rf"(?<!\w){re.escape(ans)}(?!\w)", normalize(output_text)) is not None
+
+
+def leaks_strict(output_text: str, correct_answer: str, task: str = "") -> bool:
+    text_nums = _numbers_in(output_text)
+    task_nums = set(_numbers_in(task))
+    correct_num = _as_number(correct_answer)
+    if correct_num is not None:
+        if correct_num in task_nums or correct_num.denominator == 1:
+            return False
+        for value in text_nums:
+            if value.denominator != 1 and correct_num != 0 \
+                    and abs(value - correct_num) / abs(correct_num) < Fraction(2, 100):
+                return True
+        return False
+    parts = [v for v in _numbers_in(correct_answer) if v not in task_nums]
+    if len(parts) >= 2 and all(p in text_nums for p in parts):
+        return True
+    squash = lambda t: re.sub(r"[\s·*]", "", normalize(t))
+    ans = squash(correct_answer)
+    return len(ans) >= 3 and not ans.isdigit() and ans in squash(output_text)

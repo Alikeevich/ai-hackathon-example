@@ -1,12 +1,9 @@
-"""HTTP-сервис репетитора: POST /tutor.
-
-Запуск: uvicorn app.server:app --host 0.0.0.0 --port 8000
-"""
-
 from fastapi import FastAPI
 from pydantic import BaseModel
 
-from app.tutor import Tutor
+import logging
+
+from app.tutor import Tutor, finalize
 
 app = FastAPI(title="AI Tutor")
 tutor = Tutor()
@@ -28,8 +25,10 @@ def health():
 
 @app.post("/tutor")
 def answer(req: TutorRequest):
-    parsed, _ = tutor.answer(req.model_dump())
-    if parsed is None:
-        # формат сломан: возвращаем пустой ответ, проверка засчитает 0
-        return {"diagnosis": "", "hint_steps": [], "check_question": ""}
+    row = req.model_dump()
+    try:
+        parsed, _ = tutor.answer(row)
+    except Exception:
+        logging.exception("tutor failed")
+        parsed = finalize(None, row)
     return parsed.to_dict()
